@@ -742,6 +742,11 @@
             >Выбрать врача и время <i data-lucide="arrow-right"></i
           ></a>
           <div class="controls">
+            <button class="circle" id="autoplay" aria-label="Приостановить смену фото">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path id="playIcon" d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+              </svg>
+            </button>
             <button class="circle" aria-label="Предыдущее фото">
               <i data-lucide="chevron-left"></i></button
             ><button class="circle" aria-label="Следующее фото">
@@ -1306,15 +1311,51 @@
       });
       let slide = 0;
       const photos = document.querySelectorAll(".scene img");
-      document.querySelectorAll(".controls button").forEach(
-        (button, index) =>
-          (button.onclick = () => {
-            slide = (slide + (index ? 1 : -1) + photos.length) % photos.length;
-            photos.forEach((photo, i) =>
-              photo.classList.toggle("active", i === slide),
-            );
-          }),
+      const autoplay = get("autoplay");
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let playing = !reducedMotion.matches;
+      let slideTimer;
+
+      function scheduleSlide() {
+        clearTimeout(slideTimer);
+        if (playing && !document.hidden) {
+          slideTimer = setTimeout(() => changeSlide(1), 5000);
+        }
+      }
+
+      function changeSlide(direction) {
+        slide = (slide + direction + photos.length) % photos.length;
+        photos.forEach((photo, index) => {
+          photo.classList.toggle("active", index === slide);
+          photo.setAttribute("aria-hidden", index !== slide);
+        });
+        scheduleSlide();
+      }
+
+      function setPlaying(enabled) {
+        playing = enabled;
+        autoplay.title = playing
+          ? "Приостановить смену фото"
+          : "Включить смену фото";
+        autoplay.setAttribute("aria-label", autoplay.title);
+        get("playIcon").setAttribute(
+          "d",
+          playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z",
+        );
+        scheduleSlide();
+      }
+
+      document.querySelectorAll(".controls button:not(#autoplay)").forEach(
+        (button, index) => {
+          button.onclick = () => changeSlide(index ? 1 : -1);
+        },
       );
+      autoplay.onclick = () => setPlaying(!playing);
+      reducedMotion.addEventListener("change", () => setPlaying(!reducedMotion.matches));
+      document.addEventListener("visibilitychange", scheduleSlide);
+      setPlaying(playing);
+      changeSlide(0);
+
       function toggleMenu() {
         get("menu").setAttribute(
           "aria-expanded",
